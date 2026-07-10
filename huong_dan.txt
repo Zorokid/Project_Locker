@@ -1,0 +1,62 @@
+========================================================================
+  HUONG DAN - TU LOCKER 3 NGAN (ESP32 web local)
+========================================================================
+
+A) CHUAN BI PHAN MEM
+------------------------------------------------------------------------
+  1. Cai Arduino IDE.
+  2. Them ESP32 board:
+     File > Preferences > Additional Boards Manager URLs, dan:
+     https://raw.githubusercontent.com/espressif/arduino-esp32/gh-pages/package_esp32_index.json
+     Roi Tools > Board > Boards Manager > tim "esp32" > Install.
+  3. Tools > Board: chon "ESP32 Dev Module".
+  4. Cam ESP32 vao may, chon dung COM port. (Neu khong thay port: cai driver
+     CP2102 hoac CH340 tuy chip USB tren board.)
+
+B) NAP CODE
+------------------------------------------------------------------------
+  1. Mo file  locker_esp32.ino
+  2. (Tuy chon) sua phan CAU HINH o dau file:
+       - AP_SSID / AP_PASS : ten & mat khau WiFi ESP32 phat ra.
+       - Cac chan GPIO neu ban dau day khac.
+       - AUTOLOCK_MS = 7000 : thoi gian tu khoa sau khi dong cua (7 giay).
+  3. Bam nut Upload (mui ten ->). Cho "Done uploading".
+
+C) KET NOI VA DUNG (dien thoai HOAC may tinh)
+------------------------------------------------------------------------
+  1. Cap nguon cho tu -> ESP32 phat WiFi ten "TU_LOCKER".
+  2. Tren dien thoai/may tinh: vao WiFi, chon "TU_LOCKER", mat khau 12345678.
+     (Dien thoai co the bao "WiFi khong co Internet" -> chon "Van ket noi".)
+  3. Mo trinh duyet, go:   192.168.4.1
+  4. Man hinh hien 3 the tu, cac NUT o GIUA de bam bang 1 tay tren dien thoai.
+
+  Cach dung:
+     - Tu TRONG   -> nut "Thue tu"      : khoa mo, LED sang. Bo do vao, dong cua
+                     -> tu tu khoa sau 7s -> trang thai "Dang thue - Da khoa".
+     - Dang thue  -> nut "Mo lay do"    : mo tam de lay/them do; dong lai -> khoa
+                     sau 7s, van con thue (LED van sang).
+                  -> nut "Ket thuc thue": mo khoa lay het do; dong lai -> khoa
+                     sau 7s, LED tat, tu ve TRONG cho nguoi khac thue.
+  Trang tu cap nhat moi 1 giay, nhieu may cung xem duoc.
+
+D) KIEM TRA NHANH TRUOC KHI LAP VAO TU
+------------------------------------------------------------------------
+  - Bam "Thue tu": nghe relay "tach", khoa mo, LED sang -> DUNG.
+  - Lay nam cham cham vao reed (gia lap dong cua): sau 7s relay "tach" (khoa).
+  - Neu trang thai cua bi nguoc (dong bao mo): doi REED_CLOSED_LEVEL sang HIGH.
+  - Neu bam nut khoa lai chay nguoc (mo thanh khoa): doi RELAY_ACTIVE_LOW.
+
+E) LUU Y AN TOAN
+------------------------------------------------------------------------
+  - Bat buoc co DIODE flyback song song moi khoa 12V (chong hong relay/ESP32).
+  - Bat buoc cau chi 12V sau adapter.
+  - Kiem tra LM2596 ra dung 5.0V TRUOC khi cam ESP32.
+  - Tat ca GND noi chung 1 diem.
+  - Khoa la loai "mat dien = khoa": cup dien thi tat ca tu tu khoa (an toan do).
+
+F) NHUNG GI DA BO / KHONG CO TRONG BAN LOCAL NAY
+------------------------------------------------------------------------
+  - Khong dang nhap tai khoan, khong tinh tien 5k/1h, khong QR thanh toan,
+    khong Firebase, khong Flutter. Day la ban dieu khien truc tiep tai cho.
+    Neu can dang nhap / tinh gio / thanh toan -> phai them backend rieng.
+========================================================================

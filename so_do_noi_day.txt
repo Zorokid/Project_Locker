@@ -1,0 +1,65 @@
+========================================================================
+  SO DO NOI DAY - TU LOCKER 3 NGAN (ESP32, khong Firebase/Flutter)
+========================================================================
+
+1) NGUON DIEN
+------------------------------------------------------------------------
+  Adapter 12V/3A(5A) ─┬─ (+12V) ── Cau chi 12V ──┬─► Solenoid/Khoa 12V (qua relay)
+                      │                          └─► LM2596 IN+  ── (OUT+ chinh 5.0V) ─► ESP32 VIN(5V)
+                      └─ (GND) ── noi CHUNG cho tat ca (12V, 5V, ESP32)
+
+  * LM2596: van OUT ve 5.0V truoc khi cam ESP32 (dung dong ho do).
+  * TAT CA GND phai noi chung 1 diem (12V GND + 5V GND + ESP32 GND + relay GND).
+  * Cau chi dat ngay sau cuc + cua adapter.
+
+2) ESP32  ->  MODULE 4 RELAY (5V optocoupler)
+------------------------------------------------------------------------
+  ESP32 GPIO25 ─► Relay IN1        (Khoa/Tu 1)
+  ESP32 GPIO26 ─► Relay IN2        (Khoa/Tu 2)
+  ESP32 GPIO27 ─► Relay IN3        (Khoa/Tu 3)
+  ESP32 5V     ─► Relay VCC
+  ESP32 GND    ─► Relay GND
+  (neu module co jumper JD-VCC/VCC: giu jumper, cap 5V binh thuong)
+  * Module optocoupler kich muc THAP -> code de RELAY_ACTIVE_LOW = true.
+
+3) RELAY  ->  KHOA 12V (Electric Cabinet Lock / Solenoid)
+------------------------------------------------------------------------
+  +12V (sau cau chi) ─► COM cua moi relay
+  NO (Normally Open) ─► cuc (+) cua khoa tuong ung
+  Khoa cuc (-)       ─► GND 12V
+
+  DIODE FLYBACK (chong nguoc) mac SONG SONG voi moi khoa:
+     Khoa(+) ──|<──  Khoa(-)      (vach catot "|" ve phia +12V)
+     Dung 1N4007 (hoac tuong duong). Bat buoc cho cuon day solenoid.
+
+  -> Relay ON  = cap 12V vao khoa = MO.
+  -> Relay OFF = ngat = KHOA (mat dien la khoa -> an toan khi cup dien).
+
+4) LED BAO "DANG THUE"
+------------------------------------------------------------------------
+  ESP32 GPIO32 ─► [tro 220R] ─► LED1(+) ; LED1(-) ─► GND
+  ESP32 GPIO33 ─► [tro 220R] ─► LED2(+) ; LED2(-) ─► GND
+  ESP32 GPIO13 ─► [tro 220R] ─► LED3(+) ; LED3(-) ─► GND
+
+5) CAM BIEN CUA (REED SWITCH / cong tac tu)
+------------------------------------------------------------------------
+  ESP32 GPIO14 ─► Reed1 ─► GND      (Tu 1)
+  ESP32 GPIO16 ─► Reed2 ─► GND      (Tu 2)
+  ESP32 GPIO17 ─► Reed3 ─► GND      (Tu 3)
+  * Dung dien tro keo len BEN TRONG ESP32 (INPUT_PULLUP) - khong can tro ngoai.
+  * Cua DONG (nam cham ap sat reed) = tiep diem dong = GPIO doc LOW.
+    Neu tu ban bi nguoc (dong ma bao mo): sua REED_CLOSED_LEVEL = HIGH trong code.
+
+6) BANG CHAN NHANH (ESP32 DevKit)
+------------------------------------------------------------------------
+  GPIO25  Relay IN1        GPIO32  LED1        GPIO14  Reed1
+  GPIO26  Relay IN2        GPIO33  LED2        GPIO16  Reed2
+  GPIO27  Relay IN3        GPIO13  LED3        GPIO17  Reed3
+  5V/VIN  <- LM2596 5V     GND     <- GND chung
+
+------------------------------------------------------------------------
+  SO DO KHOI:
+  [Adapter 12V] -> [Cau chi] -+-> [LM2596] -> 5V -> [ESP32] -> IN -> [Relay]
+                              |                                        |
+                              +--------- 12V COM --------------------- + -> [Khoa 12V] //[Diode]
+========================================================================
