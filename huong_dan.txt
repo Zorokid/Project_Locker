@@ -31,12 +31,16 @@ C) KET NOI VA DUNG (dien thoai HOAC may tinh)
   4. Man hinh hien 3 the tu, cac NUT o GIUA de bam bang 1 tay tren dien thoai.
 
   Cach dung:
-     - Tu TRONG   -> nut "Thue tu"      : khoa mo, LED sang. Bo do vao, dong cua
+     - Tu TRONG   -> nut "Thue tu"      : khoa mo, LED sang, va hien ra
+                     MA MO TU (4 so) - GHI NHO ma nay. Bo do vao, dong cua
                      -> tu tu khoa sau 7s -> trang thai "Dang thue - Da khoa".
-     - Dang thue  -> nut "Mo lay do"    : mo tam de lay/them do; dong lai -> khoa
-                     sau 7s, van con thue (LED van sang).
-                  -> nut "Ket thuc thue": mo khoa lay het do; dong lai -> khoa
-                     sau 7s, LED tat, tu ve TRONG cho nguoi khac thue.
+     - Dang thue  -> nut "Mo lay do"    : phai NHAP DUNG MA moi mo duoc; mo tam
+                     de lay/them do; dong lai -> khoa sau 7s, van con thue.
+                  -> nut "Ket thuc thue": phai NHAP DUNG MA; mo khoa lay het do;
+                     dong lai -> khoa sau 7s, LED tat, tu ve TRONG cho nguoi khac.
+  * NAC BAO MAT: chi nguoi biet ma mo tu moi mo/ket thuc duoc tu do -> nguoi
+    khac (du cung vao WiFi) khong dong/mo tu cua ban duoc. Nhap sai ma -> bao loi.
+  * Ket thuc thue xong, ma cu bi huy; lan thue sau se cap ma moi khac.
   Trang tu cap nhat moi 1 giay, nhieu may cung xem duoc.
 
 D) KIEM TRA NHANH TRUOC KHI LAP VAO TU
@@ -59,4 +63,7 @@ F) NHUNG GI DA BO / KHONG CO TRONG BAN LOCAL NAY
   - Khong dang nhap tai khoan, khong tinh tien 5k/1h, khong QR thanh toan,
     khong Firebase, khong Flutter. Day la ban dieu khien truc tiep tai cho.
     Neu can dang nhap / tinh gio / thanh toan -> phai them backend rieng.
+  - Bao mat chi o muc "ma mo tu 4 so" (du cho do choi). Khong phai bao mat that:
+    ma di duong truyen thuong (HTTP, khong ma hoa) va co the do 10000 kha nang.
+    Dung cho ban be choi vui, khong dung giu do gia tri that.
 ========================================================================

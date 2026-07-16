@@ -35,6 +35,7 @@ enum State { EMPTY, OPEN, LOCKED };
 struct Locker {
   State st = EMPTY;
   bool endRent = false;          // dang trong phien "ket thuc" -> dong xong ve TRONG
+  int  pin = 0;                  // ma mo tu, cap khi thue. Chi ai biet ma moi mo/ket thuc duoc.
   unsigned long openedAt = 0;    // luc mo khoa (cho MAX_OPEN_MS)
   unsigned long closedAt = 0;    // luc cua bat dau dong (cho AUTOLOCK_MS)
 } lk[3];
@@ -91,7 +92,7 @@ function render(a){
   let h='';
   a.forEach(o=>{
     let b='';
-    if(o.st==0) b='<button class="rent" onclick="act(\'rent\','+o.id+')">Thue tu</button>';
+    if(o.st==0) b='<button class="rent" onclick="rent('+o.id+')">Thue tu</button>';
     else if(o.st==2) b='<button class="take" onclick="act(\'open\','+o.id+')">Mo lay do</button>'+
                        '<button class="end" onclick="act(\'end\','+o.id+')">Ket thuc thue</button>';
     else b='<div class="hint">Dong cua lai, tu se tu khoa sau 7s.</div>';
@@ -102,7 +103,18 @@ function render(a){
   document.getElementById('wrap').innerHTML=h;
 }
 async function poll(){try{render(await(await fetch('/state')).json());}catch(e){}}
-async function act(a,i){await fetch('/'+a+'?l='+i);poll();}
+async function rent(i){
+  const r=await(await fetch('/rent?l='+i)).json();
+  if(r.pin) alert('Tu so '+i+' da mo.\n\nMA MO TU CUA BAN: '+r.pin+'\n\nGhi nho ma nay - can no de mo lai / ket thuc thue.');
+  poll();
+}
+async function act(a,i){
+  const pin=prompt('Nhap ma mo tu so '+i+':');
+  if(pin===null) return;
+  const t=await(await fetch('/'+a+'?l='+i+'&pin='+encodeURIComponent(pin))).text();
+  if(t!=='ok') alert('Sai ma mo tu!');
+  poll();
+}
 poll();setInterval(poll,1000);
 </script></body></html>
 )HTML";
@@ -122,9 +134,21 @@ int argLocker() {                       // ?l=1..3 -> index 0..2
   return (n >= 1 && n <= 3) ? n - 1 : -1;
 }
 
-void handleRent() { int i = argLocker(); if (i >= 0 && lk[i].st == EMPTY)  { led(i, true);  openLock(i, false); } server.send(200, "text/plain", "ok"); }
-void handleOpen() { int i = argLocker(); if (i >= 0 && lk[i].st == LOCKED) { openLock(i, false); }                server.send(200, "text/plain", "ok"); }
-void handleEnd()  { int i = argLocker(); if (i >= 0 && lk[i].st == LOCKED) { openLock(i, true); }                 server.send(200, "text/plain", "ok"); }
+bool pinOK(int i) { return server.arg("pin").toInt() == lk[i].pin; }  // nac bao mat: dung ma moi mo duoc
+
+void handleRent() {
+  int i = argLocker();
+  if (i >= 0 && lk[i].st == EMPTY) {
+    lk[i].pin = 1000 + (int)(esp_random() % 9000);   // ma 4 so cap cho nguoi thue
+    led(i, true);
+    openLock(i, false);
+    server.send(200, "application/json", "{\"pin\":" + String(lk[i].pin) + "}");
+    return;
+  }
+  server.send(200, "application/json", "{\"pin\":0}");
+}
+void handleOpen() { int i = argLocker(); if (i >= 0 && lk[i].st == LOCKED && pinOK(i)) { openLock(i, false); server.send(200, "text/plain", "ok"); return; } server.send(200, "text/plain", "bad"); }
+void handleEnd()  { int i = argLocker(); if (i >= 0 && lk[i].st == LOCKED && pinOK(i)) { openLock(i, true);  server.send(200, "text/plain", "ok"); return; } server.send(200, "text/plain", "bad"); }
 
 void setup() {
   for (int i = 0; i < 3; i++) {
@@ -149,13 +173,13 @@ void loop() {
     if (lk[i].st != OPEN) continue;
 
     // An toan: mo qua lau -> khoa lai du cua chua dong.
-    if (now - lk[i].openedAt >= MAX_OPEN_MS) { relay(i, false); lk[i].st = lk[i].endRent ? EMPTY : LOCKED; if (lk[i].st == EMPTY) led(i, false); continue; }
+    if (now - lk[i].openedAt >= MAX_OPEN_MS) { relay(i, false); lk[i].st = lk[i].endRent ? EMPTY : LOCKED; if (lk[i].st == EMPTY) { led(i, false); lk[i].pin = 0; } continue; }
 
     if (doorClosed(i)) {
       if (lk[i].closedAt == 0) lk[i].closedAt = now;             // bat dau dem
       if (now - lk[i].closedAt >= AUTOLOCK_MS) {                 // du 7s -> khoa
         relay(i, false);
-        if (lk[i].endRent) { led(i, false); lk[i].st = EMPTY; }
+        if (lk[i].endRent) { led(i, false); lk[i].st = EMPTY; lk[i].pin = 0; }
         else                 lk[i].st = LOCKED;
       }
     } else {
