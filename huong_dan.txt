@@ -43,6 +43,29 @@ C) KET NOI VA DUNG (dien thoai HOAC may tinh)
   * Ket thuc thue xong, ma cu bi huy; lan thue sau se cap ma moi khac.
   Trang tu cap nhat moi 1 giay, nhieu may cung xem duoc.
 
+C2) TRANG ADMIN (port rieng, co mat khau)
+------------------------------------------------------------------------
+  Dung khi NGUOI THUE QUEN MA MO TU, hoac can mo/dong tu bat ky.
+
+  Dia chi :  http://192.168.4.1:8080      (chu y co ":8080" o cuoi)
+  Dang nhap: trinh duyet se hien o nhap:
+               User : admin
+               Pass : admin123
+  * DOI mat khau trong code truoc khi dung that:
+      const char* ADMIN_USER = "admin";
+      const char* ADMIN_PASS = "admin123";
+    Doi ca ADMIN_PORT neu muon port khac.
+
+  Trong trang admin, moi tu co 2 nut:
+     - "Mo tu N"            : mo khoa ngay, khong can ma cua nguoi thue.
+                              Nguoi ta lay do xong dong cua -> 7s tu khoa va tu
+                              tu dong ve TRONG (ma cu bi huy).
+     - "Dong tu N + reset"  : khoa ngay lap tuc VA reset tu ve TRONG,
+                              tat LED, huy ma cu -> nguoi khac thue duoc ngay.
+
+  -> Sau khi admin dong tu, ben trang nguoi dung (192.168.4.1) trang thai tu
+     tro lai "Trong" nhu ban dau.
+
 D) KIEM TRA NHANH TRUOC KHI LAP VAO TU
 ------------------------------------------------------------------------
   - Bam "Thue tu": nghe relay "tach", khoa mo, LED sang -> DUNG.

@@ -27,9 +27,15 @@ const int  REED_CLOSED_LEVEL = LOW;    // cua DONG -> reed doc muc nay (INPUT_PU
 const unsigned long AUTOLOCK_MS = 7000;   // tu khoa sau khi dong cua (doc: 7s)
 const unsigned long MAX_OPEN_MS = 25000;  // ponytail: an toan, khong giu solenoid qua lau -> nong.
                                           //   chinh theo loai khoa: solenoid giu dien thi giam so nay.
+
+// --- Trang ADMIN chay o PORT RIENG, co mat khau, toan quyen dong/mo tu ---
+const int   ADMIN_PORT = 8080;            // http://192.168.4.1:8080
+const char* ADMIN_USER = "admin";
+const char* ADMIN_PASS = "admin123";      // DOI mat khau nay truoc khi dung that
 // ===========================================================
 
-WebServer server(80);
+WebServer server(80);        // trang nguoi dung
+WebServer adm(ADMIN_PORT);   // trang admin
 
 enum State { EMPTY, OPEN, LOCKED };
 struct Locker {
@@ -119,25 +125,24 @@ poll();setInterval(poll,1000);
 </script></body></html>
 )HTML";
 
-void handleState() {
+String stateJson() {
   String j = "[";
   for (int i = 0; i < 3; i++) {
     if (i) j += ",";
     j += "{\"id\":" + String(i + 1) + ",\"st\":" + String((int)lk[i].st) + "}";
   }
-  j += "]";
-  server.send(200, "application/json", j);
+  return j + "]";
 }
 
-int argLocker() {                       // ?l=1..3 -> index 0..2
-  int n = server.arg("l").toInt();
+int argL(WebServer& s) {                // ?l=1..3 -> index 0..2
+  int n = s.arg("l").toInt();
   return (n >= 1 && n <= 3) ? n - 1 : -1;
 }
 
 bool pinOK(int i) { return server.arg("pin").toInt() == lk[i].pin; }  // nac bao mat: dung ma moi mo duoc
 
 void handleRent() {
-  int i = argLocker();
+  int i = argL(server);
   if (i >= 0 && lk[i].st == EMPTY) {
     lk[i].pin = 1000 + (int)(esp_random() % 9000);   // ma 4 so cap cho nguoi thue
     led(i, true);
@@ -147,8 +152,79 @@ void handleRent() {
   }
   server.send(200, "application/json", "{\"pin\":0}");
 }
-void handleOpen() { int i = argLocker(); if (i >= 0 && lk[i].st == LOCKED && pinOK(i)) { openLock(i, false); server.send(200, "text/plain", "ok"); return; } server.send(200, "text/plain", "bad"); }
-void handleEnd()  { int i = argLocker(); if (i >= 0 && lk[i].st == LOCKED && pinOK(i)) { openLock(i, true);  server.send(200, "text/plain", "ok"); return; } server.send(200, "text/plain", "bad"); }
+void handleOpen() { int i = argL(server); if (i >= 0 && lk[i].st == LOCKED && pinOK(i)) { openLock(i, false); server.send(200, "text/plain", "ok"); return; } server.send(200, "text/plain", "bad"); }
+void handleEnd()  { int i = argL(server); if (i >= 0 && lk[i].st == LOCKED && pinOK(i)) { openLock(i, true);  server.send(200, "text/plain", "ok"); return; } server.send(200, "text/plain", "bad"); }
+
+// ================== ADMIN (port rieng, co mat khau) ==================
+const char ADMIN_PAGE[] PROGMEM = R"HTML(
+<!doctype html><html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Admin - Tu Locker</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,Arial,sans-serif;background:#1a0f0f;color:#e2e8f0;
+       min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px}
+  h1{font-size:20px;margin:8px 0 4px;letter-spacing:1px;color:#fca5a5}
+  .sub{font-size:12px;color:#94a3b8;margin-bottom:18px}
+  .wrap{width:100%;max-width:420px;display:flex;flex-direction:column;gap:16px;align-items:center}
+  .card{width:100%;background:#2b1b1b;border-radius:16px;padding:20px;text-align:center;
+        box-shadow:0 4px 16px rgba(0,0,0,.4)}
+  .name{font-size:18px;font-weight:600;margin-bottom:6px}
+  .badge{display:inline-block;padding:4px 14px;border-radius:999px;font-size:14px;margin-bottom:16px}
+  .empty {background:#14532d;color:#86efac}
+  .locked{background:#7c2d12;color:#fdba74}
+  .open  {background:#1e3a8a;color:#93c5fd}
+  .btns{display:flex;flex-direction:column;gap:10px;align-items:center}
+  button{width:100%;max-width:300px;border:0;border-radius:12px;padding:16px;font-size:17px;font-weight:600;
+         color:#fff;cursor:pointer;transition:transform .05s}
+  button:active{transform:scale(.97)}
+  .op{background:#2563eb} .cl{background:#dc2626}
+  .hint{font-size:12px;color:#94a3b8;margin-top:6px}
+</style></head><body>
+<h1>ADMIN - TU LOCKER</h1>
+<div class="sub">Toan quyen dong/mo. Dong tu = reset ve TRONG cho nguoi khac thue.</div>
+<div class="wrap" id="wrap"></div>
+<div class="hint">Dung khi nguoi thue quen ma mo tu.</div>
+<script>
+const TXT={0:'Trong',1:'Dang mo',2:'Dang thue - Da khoa'};
+const CLS={0:'empty',1:'open',2:'locked'};
+function render(a){
+  let h='';
+  a.forEach(o=>{
+    h+='<div class="card"><div class="name">Tu so '+o.id+'</div>'+
+       '<span class="badge '+CLS[o.st]+'">'+TXT[o.st]+'</span><div class="btns">'+
+       '<button class="op" onclick="act(\'open\','+o.id+')">Mo tu '+o.id+'</button>'+
+       '<button class="cl" onclick="act(\'close\','+o.id+')">Dong tu '+o.id+' + reset</button>'+
+       '</div></div>';
+  });
+  document.getElementById('wrap').innerHTML=h;
+}
+async function poll(){try{render(await(await fetch('/state')).json());}catch(e){}}
+async function act(a,i){await fetch('/'+a+'?l='+i);poll();}
+poll();setInterval(poll,1000);
+</script></body></html>
+)HTML";
+
+bool admOK() {                          // chua dang nhap -> trinh duyet hien o nhap mat khau
+  if (adm.authenticate(ADMIN_USER, ADMIN_PASS)) return true;
+  adm.requestAuthentication();
+  return false;
+}
+
+// Admin dong tu: khoa ngay + xoa ma + tra tu ve TRONG de nguoi khac thue duoc.
+void adminClose(int i) {
+  relay(i, false);
+  led(i, false);
+  lk[i].st = EMPTY;
+  lk[i].pin = 0;
+  lk[i].endRent = false;
+  lk[i].closedAt = 0;
+}
+
+void admIndex() { if (!admOK()) return; adm.send_P(200, "text/html", ADMIN_PAGE); }
+void admState() { if (!admOK()) return; adm.send(200, "application/json", stateJson()); }
+void admOpen()  { if (!admOK()) return; int i = argL(adm); if (i >= 0) openLock(i, true); adm.send(200, "text/plain", "ok"); }
+void admClose() { if (!admOK()) return; int i = argL(adm); if (i >= 0) adminClose(i);      adm.send(200, "text/plain", "ok"); }
 
 void setup() {
   for (int i = 0; i < 3; i++) {
@@ -159,15 +235,22 @@ void setup() {
   WiFi.softAP(AP_SSID, strlen(AP_PASS) ? AP_PASS : NULL);
 
   server.on("/", []() { server.send_P(200, "text/html", PAGE); });
-  server.on("/state", handleState);
+  server.on("/state", []() { server.send(200, "application/json", stateJson()); });
   server.on("/rent", handleRent);
   server.on("/open", handleOpen);
   server.on("/end", handleEnd);
   server.begin();
+
+  adm.on("/", admIndex);                // http://192.168.4.1:8080
+  adm.on("/state", admState);
+  adm.on("/open", admOpen);
+  adm.on("/close", admClose);
+  adm.begin();
 }
 
 void loop() {
   server.handleClient();
+  adm.handleClient();
   unsigned long now = millis();
   for (int i = 0; i < 3; i++) {
     if (lk[i].st != OPEN) continue;
